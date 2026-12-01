@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Hear the Little Apartment - Desktop Preview</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #231f20; }
+    #unity-canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; background: #231f20; outline: none; }
+    #loading { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; color: #f4ede4;
+               font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; text-align: center; pointer-events: none; }
+    #loading h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px 0; letter-spacing: 0.5px; }
+    #loading p { font-size: 14px; margin: 4px 16px; opacity: 0.8; line-height: 1.5; }
+    #bar { width: min(420px, 70vw); height: 8px; border-radius: 4px; background: rgba(255,255,255,0.15); margin: 18px 0 10px 0; overflow: hidden; }
+    #bar-fill { width: 0%; height: 100%; background: #4fe3d6; transition: width 0.15s linear; }
+    #warning { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 10; max-width: 90vw;
+               font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; }
+    #warning div { padding: 8px 12px; margin-bottom: 4px; border-radius: 4px; color: #111; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading">
+    <h1>Hear the Little Apartment</h1>
+    <p>Desktop preview of a VR hide-and-seek game for children</p>
+    <div id="bar"><div id="bar-fill"></div></div>
+    <p id="status">Loading... the first load can take a minute.</p>
+    <p>WASD move &nbsp;|&nbsp; Mouse look &nbsp;|&nbsp; Left click pick up / put down &nbsp;|&nbsp; Space jump &nbsp;|&nbsp; Esc pause</p>
+  </div>
+  <div id="warning"></div>
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    var loading = document.querySelector("#loading");
+    var barFill = document.querySelector("#bar-fill");
+    var statusText = document.querySelector("#status");
+    var warningBanner = document.querySelector("#warning");
+
+    // Unity calls this for non-fatal warnings (for example a server that serves compressed files without headers).
+    function unityShowBanner(msg, type) {
+      var div = document.createElement("div");
+      div.innerHTML = msg;
+      div.style.background = (type == "error") ? "#ff6b6b" : "#ffe08a";
+      warningBanner.appendChild(div);
+      if (type != "error") setTimeout(function () { if (div.parentNode) warningBanner.removeChild(div); }, 6000);
+    }
+
+    var buildUrl = "Build";
+    var loaderUrl = buildUrl + "/dist.loader.js";
+    var config = {
+      dataUrl: buildUrl + "/dist.data.unityweb",
+      frameworkUrl: buildUrl + "/dist.framework.js.unityweb",
+      codeUrl: buildUrl + "/dist.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany",
+      productName: "Hide",
+      productVersion: "0.1",
+      showBanner: unityShowBanner,
+      // Canvas fills the window; cap the pixel ratio so Retina screens do not render at 2x.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+    };
+
+    var script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        barFill.style.width = Math.round(100 * progress) + "%";
+        if (progress >= 0.9) statusText.textContent = "Starting...";
+      }).then(function (unityInstance) {
+        loading.style.display = "none";
+        canvas.focus();
+        window.unityInstance = unityInstance;
+      }).catch(function (message) {
+        statusText.textContent = "Failed to start: " + message;
+        unityShowBanner(String(message), "error");
+      });
+    };
+    script.onerror = function () {
+      statusText.textContent = "Could not load the game files.";
+    };
+    document.body.appendChild(script);
+
+    // Keep keyboard focus on the game after any click (itch.io embeds the page in an iframe).
+    window.addEventListener("mousedown", function () { canvas.focus(); });
+  </script>
+</body>
+</html>
